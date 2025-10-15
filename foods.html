@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Foods Management</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 min-h-screen p-6">
+<!-- ✅ Navigation Bar (add this to every page) -->
+<nav style="background-color:#4b3cfb; padding:15px; display:flex; gap:20px;">
+  <a href="index.html" style="color:white; text-decoration:none;">Dashboard</a>
+  <a href="users.html" style="color:white; text-decoration:none;">Users</a>
+  <a href="workouts.html" style="color:white; text-decoration:none;">Workouts</a>
+  <a href="dietplans.html" style="color:white; text-decoration:none;">Diet Plans</a>
+  <a href="meals.html" style="color:white; text-decoration:none;">Meals</a>
+  <a href="foods.html" style="color:white; text-decoration:none;">Foods</a>
+  <a href="meal_food.html" style="color:white; text-decoration:none;">Meal ↔ Food</a>
+</nav>
+
+
+  <h1 class="text-2xl font-bold mb-4">Foods Management</h1>
+
+  <div class="bg-white p-6 rounded-xl shadow mb-6">
+    <h2 class="text-xl font-semibold mb-4">➕ Add / Edit Food</h2>
+    <form id="food-form" class="space-y-3">
+      <div>
+        <label>Name</label>
+        <input id="Food_Name" class="w-full p-2 border rounded" required>
+      </div>
+      <div class="grid grid-cols-4 gap-3">
+        <div>
+          <label>Calories</label>
+          <input id="Calories" type="number" class="w-full p-2 border rounded">
+        </div>
+        <div>
+          <label>Carbs</label>
+          <input id="Carbs" type="number" class="w-full p-2 border rounded">
+        </div>
+        <div>
+          <label>Protein</label>
+          <input id="Protein" type="number" class="w-full p-2 border rounded">
+        </div>
+        <div>
+          <label>Fat</label>
+          <input id="Fat" type="number" class="w-full p-2 border rounded">
+        </div>
+      </div>
+      <input type="hidden" id="Food_ID">
+      <button id="submit-btn" class="w-full bg-green-500 text-white p-2 rounded">Submit Food</button>
+      <div id="status-message" class="text-center mt-2"></div>
+    </form>
+  </div>
+
+  <div class="bg-white p-6 rounded-xl shadow">
+    <h2 class="text-xl font-semibold mb-4">📋 Foods</h2>
+    <div id="foods-table-container">Loading...</div>
+  </div>
+
+  <script type="module" src="js/food.js"></script>
+</body>
+</html>

@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Fitness & Nutrition Tracker (Supabase)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+  <link rel="stylesheet" href="css/styles.css">
+  <style>
+    .loading-ring {
+      width: 30px;
+      height: 30px;
+      border: 4px solid #f3f3f3;
+      border-top: 4px solid #3B82F6;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin: 0 auto;
+    }
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+
+<body class="bg-gray-100 min-h-screen">
+  <!-- ✅ Navigation Bar -->
+  <nav style="background-color:#4b3cfb; padding:15px; display:flex; gap:20px;">
+    <a href="index.html" style="color:white; text-decoration:none;">Dashboard</a>
+    <a href="users.html" style="color:white; text-decoration:none;">Users</a>
+    <a href="workouts.html" style="color:white; text-decoration:none;">Workouts</a>
+    <a href="dietplans.html" style="color:white; text-decoration:none;">Diet Plans</a>
+    <a href="meals.html" style="color:white; text-decoration:none;">Meals</a>
+    <a href="foods.html" style="color:white; text-decoration:none;">Foods</a>
+    <a href="meal_food.html" style="color:white; text-decoration:none;">Meal ↔ Food</a>
+  </nav>
+
+  <header class="bg-indigo-600 shadow-lg">
+    <div class="max-w-7xl mx-auto py-6 px-4 flex justify-between items-center">
+      <h1 class="text-3xl font-bold text-white">Fitness Tracker | DBMS Project</h1>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto py-6 px-4">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+
+      <!-- ➕ Add New User Form -->
+      <div class="lg:col-span-1 bg-white p-6 rounded-xl shadow-lg">
+        <h2 class="text-2xl font-semibold text-gray-800 mb-4 border-b pb-2">➕ Add New User</h2>
+        <form id="user-form" class="space-y-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700">User ID</label>
+            <input type="number" id="users_id" required class="mt-1 block w-full border rounded-md p-2">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700">Name</label>
+            <input type="text" id="name" required class="mt-1 block w-full border rounded-md p-2">
+          </div>
+          <div class="flex space-x-4">
+            <div class="w-1/2">
+              <label class="block text-sm font-medium text-gray-700">Age</label>
+              <input type="number" id="age" required class="mt-1 block w-full border rounded-md p-2">
+            </div>
+            <div class="w-1/2">
+              <label class="block text-sm font-medium text-gray-700">Weight (kg)</label>
+              <input type="number" step="0.1" id="weight" required class="mt-1 block w-full border rounded-md p-2">
+            </div>
+          </div>
+          <div class="flex space-x-4">
+            <div class="w-1/2">
+              <label class="block text-sm font-medium text-gray-700">Height (cm)</label>
+              <input type="number" id="height" required class="mt-1 block w-full border rounded-md p-2">
+            </div>
+            <div class="w-1/2">
+              <label class="block text-sm font-medium text-gray-700">Goal</label>
+              <select id="goal" required class="mt-1 block w-full border rounded-md p-2">
+                <option value="Weight Loss">Weight Loss</option>
+                <option value="Muscle Gain">Muscle Gain</option>
+                <option value="Maintenance">Maintenance</option>
+              </select>
+            </div>
+          </div>
+          <button type="submit" id="submit-btn"
+            class="w-full bg-green-500 text-white py-2 rounded-md hover:bg-green-600 transition">
+            Submit User
+          </button>
+          <div id="status-message" class="text-center font-medium mt-2"></div>
+        </form>
+      </div>
+
+      <!-- 📋 Current Users Table -->
+      <div class="lg:col-span-2 bg-white p-6 rounded-xl shadow-lg">
+        <h2 class="text-2xl font-semibold text-gray-800 mb-4 border-b pb-2">📋 Current Users</h2>
+        <div id="users-table-container">
+          <div class="loading-ring"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const SUPABASE_URL = 'https://fccnteqllafwhjlhhcoz.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZjY250ZXFsbGFmd2hqbGhoY296Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjA0ODUyNjMsImV4cCI6MjA3NjA2MTI2M30.fiU9LtMjJRwBnyRpX--nJrnn_83utJ9kbEOQvoZ9IGc';
+
+    const { createClient } = supabase;
+    const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const form = document.getElementById('user-form');
+    const tableContainer = document.getElementById('users-table-container');
+    const statusMessage = document.getElementById('status-message');
+    const submitBtn = document.getElementById('submit-btn');
+
+    let isEditMode = false;
+    let editUserId = null;
+
+    const safe = (v) => v ?? '—';
+
+    // 🔄 Fetch users
+    async function fetchUsers() {
+      tableContainer.innerHTML = '<div class="loading-ring"></div>';
+      const { data, error } = await db.from('users').select('*').order('users_id', { ascending: true });
+
+      if (error) {
+        tableContainer.innerHTML = `<p class="text-red-600">❌ ${error.message}</p>`;
+        return;
+      }
+      if (!data.length) {
+        tableContainer.innerHTML = '<p class="text-gray-500 italic">No users found.</p>';
+        return;
+      }
+
+      let html = `
+        <table class="min-w-full divide-y divide-gray-200">
+          <thead class="bg-gray-50">
+            <tr>
+              <th class="px-3 py-2 text-xs font-bold text-gray-600">ID</th>
+              <th class="px-4 py-2 text-xs font-bold text-gray-600">Name</th>
+              <th class="px-2 py-2 text-xs font-bold text-gray-600">Age</th>
+              <th class="px-2 py-2 text-xs font-bold text-gray-600">Weight</th>
+              <th class="px-2 py-2 text-xs font-bold text-gray-600">Height</th>
+              <th class="px-4 py-2 text-xs font-bold text-gray-600">Goal</th>
+              <th class="px-4 py-2 text-xs font-bold text-gray-600">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="bg-white divide-y divide-gray-200">`;
+
+      data.forEach(u => {
+        html += `
+          <tr>
+            <td class="px-3 py-2 text-sm">${safe(u.users_id)}</td>
+            <td class="px-4 py-2 text-sm">${safe(u.name)}</td>
+            <td class="px-2 py-2 text-sm">${safe(u.age)}</td>
+            <td class="px-2 py-2 text-sm">${safe(u.weight)}</td>
+            <td class="px-2 py-2 text-sm">${safe(u.height)}</td>
+            <td class="px-4 py-2 text-sm">${safe(u.goal)}</td>
+            <td class="px-4 py-2 text-sm">
+              <button onclick="editUser(${u.users_id})" class="text-blue-600 hover:underline">Edit</button>
+              <button onclick="deleteUser(${u.users_id})" class="text-red-600 hover:underline ml-2">Delete</button>
+            </td>
+          </tr>`;
+      });
+
+      html += `</tbody></table>`;
+      tableContainer.innerHTML = html;
+    }
+
+    // ✏️ Edit user
+    async function editUser(id) {
+      const { data, error } = await db.from('users').select('*').eq('users_id', id).single();
+      if (error) return alert('Error loading user.');
+
+      document.getElementById('users_id').value = data.users_id;
+      document.getElementById('name').value = data.name;
+      document.getElementById('age').value = data.age;
+      document.getElementById('weight').value = data.weight;
+      document.getElementById('height').value = data.height;
+      document.getElementById('goal').value = data.goal;
+
+      isEditMode = true;
+      editUserId = id;
+
+      document.getElementById('users_id').disabled = true;
+      submitBtn.textContent = 'Update User';
+      statusMessage.textContent = 'Editing user...';
+      statusMessage.className = 'text-blue-500';
+    }
+
+    // 🗑 Delete user
+    async function deleteUser(id) {
+      if (!confirm('Delete this user?')) return;
+      const { error } = await db.from('users').delete().eq('users_id', id);
+      if (error) return alert(error.message);
+      statusMessage.textContent = '✅ User deleted.';
+      statusMessage.className = 'text-green-600';
+      fetchUsers();
+    }
+
+    // 📤 Submit form
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      submitBtn.disabled = true;
+
+      const user = {
+        users_id: parseInt(document.getElementById('users_id').value),
+        name: document.getElementById('name').value,
+        age: parseInt(document.getElementById('age').value),
+        weight: parseFloat(document.getElementById('weight').value),
+        height: parseFloat(document.getElementById('height').value),
+        goal: document.getElementById('goal').value
+      };
+
+      let error;
+      if (isEditMode) ({ error } = await db.from('users').update(user).eq('users_id', editUserId));
+      else ({ error } = await db.from('users').insert([user]));
+
+      if (error) {
+        statusMessage.textContent = '❌ ' + error.message;
+        statusMessage.className = 'text-red-600';
+      } else {
+        statusMessage.textContent = isEditMode ? '✅ User updated!' : '✅ User added!';
+        statusMessage.className = 'text-green-600';
+        form.reset();
+        document.getElementById('users_id').disabled = false;
+        submitBtn.textContent = 'Submit User';
+        isEditMode = false;
+        editUserId = null;
+        fetchUsers();
+      }
+
+      submitBtn.disabled = false;
+    });
+
+    // Initial load
+    fetchUsers();
+  </script>
+</body>
+</html>
